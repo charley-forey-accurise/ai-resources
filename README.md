@@ -9,6 +9,7 @@
 1. Skim **Why this matters** and **What the keys unlock** below.
 2. Read [01-architecture-overview.md](01-architecture-overview.md) for subscription layout and diagram.
 3. On the call: [02-azure-resources-checklist.md](02-azure-resources-checklist.md) and [05-open-questions.md](05-open-questions.md).
+4. For Connect specifically — the AI use cases, flow diagrams, model map and capacity asks: [06](06-ai-use-cases.md)–[08](08-models-and-capacity.md).
 
 **Dual-company split:** Syncify Azure → Syncify + Connect. Accurise Azure → Insight. No shared keys across companies.
 
@@ -99,3 +100,6 @@ Detail on subscription layout: [01-architecture-overview.md](01-architecture-ove
 | [03-identity-and-keys.md](03-identity-and-keys.md) | Secret map and identity |
 | [04-product-consumers.md](04-product-consumers.md) | Apps → env vars |
 | [05-open-questions.md](05-open-questions.md) | Call checklist |
+| [06-ai-use-cases.md](06-ai-use-cases.md) | Connect — the 7 AI use cases, each with a flow diagram, models, and status |
+| [07-architecture-diagrams.md](07-architecture-diagrams.md) | Connect — logical architecture · ingestion & RAG data flow · network topology (Mermaid) |
+| [08-models-and-capacity.md](08-models-and-capacity.md) | Connect — model migration map · token throughput (TPM) · region · identity · Graph · decisions |
