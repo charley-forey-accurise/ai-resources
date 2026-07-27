@@ -8,7 +8,9 @@ Everything Andrew needs to size Foundry and Speech.
 
 Every model call in the codebase, mapped from the test-scaffold provider to its
 Foundry target. This is the concrete list of model **deployments** to create in
-`oai-syncify-eus2-dev`.
+Connect's Foundry (`con-aif-e2-np` non-prod / `con-aif-e2-prd` prod). Syncify and
+Insight each provision their **own** Foundry to the same pattern — AI resources
+are never shared across solutions.
 
 | Function | Today (test) | Foundry target | Why this model |
 | --- | --- | --- | --- |
@@ -88,7 +90,7 @@ type of secret.**
   Contributor* on the storage account. Entra ID tokens, no long-lived keys in the
   container env. `AZURE_FOUNDRY_KEY` / `AZURE_SPEECH_KEY` become a fallback, not
   the primary.
-- **Key Vault for unavoidable external secrets.** `kv-syncify-ai-dev` holds the
+- **Key Vault for unavoidable external secrets.** `con-kv-e2-*` holds the
   Microsoft Graph client secret, SendGrid key, Syncify credentials, JWT signing
   secret, and the Foundry/Speech keys as fallback. VM identity gets *Key Vault
   Secrets User*.
@@ -123,21 +125,23 @@ Mapped to the eight open questions in `05`, plus three that surfaced from the co
 
 | # | Question | Proposed answer |
 | --- | --- | --- |
-| 1 | Syncify subscription + RG placement | `rg-syncify-ai-dev` in the Syncify subscription |
-| 2 | Accurise subscription status | Separate; out of scope here (Insight) |
+| 1 | Subscription + RG placement | Connect's **own** subscription; `con-*-rg-e2-dev` |
+| 2 | Separate resources per solution | Syncify · Connect · Insight each own subscription + full stack; **nothing shared** |
 | 3 | Region for Speech + Foundry | **East US 2**, consolidate Speech there |
 | 4 | Dev-only now, or Prod too? | Dev this week; prod names reserved with `-prod` |
 | 5 | Private Endpoints mandatory at launch? | PEs for Foundry + Key Vault now; Blob/Speech can defer |
 | 6 | Managed Identity vs Key Vault | Both — MI for Azure services, KV for external secrets |
 | 7 | Foundry deployment types + TPM | 4–5 deployments per tables above; flag `gpt-4.1` lead time |
-| 8 | Cost allocation | Syncify bears Connect AI costs; tag `Company=Syncify` |
+| 8 | Cost allocation | `cost center` tag per resource/project: `syncify` \| `connect` \| `insight` |
 | 9 | Reranker with no Foundry equivalent | Drop it, keep RRF hybrid; AI Search semantic ranker later if needed |
 | 10 | Graph: delegated vs app-only | Delegated for pilot; app-only later |
-| 11 | VM sizing headroom | `B4as_v2` OK for test; watch 16 GB under pyannote + Postgres; consider managed Postgres / D-series for prod |
+| 11 | VM sizing + arch | Diagram specifies **arm64** — pick an ARM SKU (not `B4as_v2`/AMD); Postgres is **managed** in `snet-data`. See [09](09-network-topology.md) |
 
 ### The ask, in one line
 
-Create `rg-syncify-ai-dev` in East US 2 with a Speech (S0) resource, a Foundry
-resource with the five model deployments above, a Key Vault, and admin consent on
+Create the **connect** subscription resources in East US 2 — `con-*-rg-e2-dev`,
+Speech (S0), Foundry (`con-aif-e2-np`) with the five model deployments above,
+Document Intelligence, Key Vault (`con-kv-e2-dev`), storage — plus admin consent on
 Entra app `da3866a0-0531-4423-8065-5c0d81d8f9f2` for Microsoft Graph
-`Files.Read.All`. Wire the VM's managed identity to all three.
+`Files.Read.All`. Wire the VM's managed identity to all. Syncify and Insight
+mirror this pattern in their own subscriptions.

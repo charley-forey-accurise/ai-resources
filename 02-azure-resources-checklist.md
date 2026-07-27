@@ -1,63 +1,68 @@
-# Azure Resources Checklist
+# 02 — Azure Resources Checklist
 
-Create these under the correct company subscription. Region: **eastus** unless quota forces otherwise.
+Definitive resource inventory for **Connect**, region **East US 2**. Naming and
+tags per [11](11-naming-and-tagging.md); network per [09](09-network-topology.md);
+identity per [03](03-identity-and-keys.md). Build **dev first**, then mirror to
+qa/uat/prd via Terraform.
 
-## Naming
+> Verify every SKU, model, and quota against current Azure at build time (Azure
+> MCP / MS Learn) — do not trust stale values here.
 
-| Type | Pattern | Example |
-|------|---------|---------|
-| Resource group | `rg-{company}-ai-{env}` | `rg-syncify-ai-dev` |
-| Speech | `spch-{company}-eus-{env}` | `spch-syncify-eus-dev` |
-| Foundry / Azure OpenAI | `oai-{company}-eus-{env}` | `oai-syncify-eus-dev` |
-| Key Vault | `kv-{company}-ai-{env}` | `kv-syncify-ai-dev` |
+## Per-environment resources (template: `dev`)
 
-**Tags on every resource:** `Company` (`Syncify` \| `Accurise`), `Environment` (`dev` \| `prod`), `Owner` (`Andrew` or agreed), `ManagedBy=AzureAI`.
+| # | Resource | Name (dev) | SKU / spec | Purpose |
+| --- | --- | --- | --- | --- |
+| 1 | Resource group (network) | `con-net-rg-e2-dev` | — | Spoke VNet, NSGs, PEs |
+| 2 | Resource group (app) | `con-app-rg-e2-dev` | — | VM, disks |
+| 3 | Resource group (AI) | `con-ai-rg-e2-dev` | — | Foundry links, Search, storage |
+| 4 | Spoke VNet | `con-vnet-e2-dev` | `10.20.0.0/22` | Subnets: app / pe / data / integration |
+| 5 | NSG | `con-app-nsg-e2-dev` | default-deny | Flow matrix in [09](09-network-topology.md) |
+| 6 | VM | `con-app-vm-e2-dev-01` | `Standard_B4as_v2` (4 vCPU/16 GB), Ubuntu LTS, **no public IP** | Docker Compose host |
+| 7 | OS disk | (attached) | Premium SSD ~64 GB | OS only |
+| 8 | Data disk | (attached) | Premium SSD 128 GB | Docker volumes + Postgres data (survives VM reprovision) |
+| 9 | Key Vault | `con-kv-e2-dev` | standard | **All** secrets ([03](03-identity-and-keys.md)) |
+| 10 | Storage account | `constge2dev01` | StorageV2, LRS (dev) | Blob container `project-files`; warm/cold tiers for dehydration |
+| 11 | Private endpoints | `con-*-pe-e2-dev` | — | Foundry, Speech, DI, Search, Blob, KV |
 
-## Syncify company (Syncify + Connect)
+## Shared AI resources (not per-env)
 
-| # | Env | Resource | Purpose | Status |
-|---|-----|----------|---------|--------|
-| S1 | Dev | RG `rg-syncify-ai-dev` | Container for AI resources | |
-| S2 | Dev | Speech `spch-syncify-eus-dev` | Connect transcription | |
-| S3 | Dev | Foundry / OpenAI `oai-syncify-eus-dev` | LLM + embeddings for Connect (and later Syncify) | |
-| S4 | Dev | Key Vault `kv-syncify-ai-dev` | Secrets for Connect / Syncify app hosts | |
-| S5 | Dev | Model deployments | Chat + embeddings (names TBD on call) | |
-| S6 | Prod | Same set with `-prod` names | Production | |
+| # | Resource | Name | Notes |
+| --- | --- | --- | --- |
+| 12 | AI Foundry — non-prod | `con-aif-e2-np` | Shared; **projects** dev/qa/uat |
+| 13 | AI Foundry — prod | `con-aif-e2-prd` | Prod only |
+| 14 | Speech | `con-spch-e2-np` / `-prd` | STT + diarization |
+| 15 | Document Intelligence | `con-di-e2-np` / `-prd` | OCR / layout for PDFs, Office, scans |
+| 16 | AI Search (proposed) | `con-srch-e2-np` / `-prd` | Semantic ranker (reranking) — see [08](08-models-and-capacity.md) |
 
-## Accurise company (Insight)
+## Foundry model deployments
 
-| # | Env | Resource | Purpose | Status |
-|---|-----|----------|---------|--------|
-| A1 | Dev | RG `rg-accurise-ai-dev` | Container for AI resources | |
-| A2 | Dev | Speech `spch-accurise-eus-dev` | Insight transcription | |
-| A3 | Dev | Foundry / OpenAI `oai-accurise-eus-dev` | LLM for Insight | |
-| A4 | Dev | Key Vault `kv-accurise-ai-dev` | Secrets for Insight app host | |
-| A5 | Dev | Model deployments | Chat + embeddings | |
-| A6 | Prod | Same set with `-prod` names | Production | |
+Create in the non-prod Foundry (dev/qa/uat projects) and prod Foundry. TPM asks
+and rationale in [08](08-models-and-capacity.md): `gpt-4o`, `gpt-4.1`,
+`gpt-4o-mini`, `text-embedding-3-large` (@1024), optional `o4-mini`.
 
-## Portal shortcuts
+## Hub (shared connectivity)
 
-- Speech: [Cognitive Services Speech](https://portal.azure.com/#view/Microsoft_Azure_Marketplace/GalleryItemDetailsBladeNopdl/id/Microsoft.CognitiveServicesSpeechServices)
-- Foundry: [Azure AI Foundry](https://portal.azure.com/#view/Microsoft_Azure_Marketplace/GalleryItemDetailsBladeNopdl/id/Microsoft.CognitiveServicesAIFoundry)
-- Speech REST: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text
-- Foundry API: https://ai.azure.com/api-reference/
+| Resource | Name | Purpose |
+| --- | --- | --- |
+| Hub VNet | `con-hub-vnet-e2` | `10.10.0.0/22`; peered to all spokes |
+| Firewall / NAT | `con-hub-fw-e2` | Egress + FQDN filtering (Graph, Syncify) |
+| Bastion | `con-hub-bas-e2` | Admin SSH (no public SSH) |
+| Private DNS zones | `privatelink.*` | Linked to every spoke |
 
-## Day-1 create order
+## Day-1 create order (dev)
 
-1. Confirm subscription IDs (Syncify hosting vs Accurise).
-2. Create Dev RGs + Speech in both companies (unblocks Connect + Insight).
-3. Create Dev Foundry + chat/embeddings deployments in both companies.
-4. Create Key Vaults; store keys; grant app hosts access (see [03-identity-and-keys.md](03-identity-and-keys.md)).
-5. Prod + Private Endpoints after Dev smoke-tests.
+1. Confirm the `connect` subscription + delete stray sandbox sub.
+2. Hub VNet + firewall + private DNS zones (manual first VNet — learning).
+3. Connect dev spoke VNet + subnets + NSG; peer to hub.
+4. VM (no public IP) with split OS/data disks; assign system-assigned identity.
+5. Key Vault; grant VM identity *Secrets User*; load secrets ([03](03-identity-and-keys.md)).
+6. Foundry (non-prod) + model deployments; Speech; Document Intelligence; Blob; (AI Search).
+7. Private endpoints + DNS for each PaaS; disable public network access on them.
+8. Smoke-test transcription + embeddings + chat via managed identity.
+9. Terraform-ize; mirror to qa → uat → prd.
 
-## Env vars apps expect
+## Portal / docs shortcuts
 
-| Variable | Set from |
-|----------|----------|
-| `AZURE_SPEECH_KEY` | Speech resource key (or Key Vault ref) |
-| `AZURE_SPEECH_REGION` | `eastus` |
-| `AZURE_SPEECH_LOCALE` | Insight only — `en-US` |
-| `AZURE_FOUNDRY_KEY` | Foundry / OpenAI key (or Key Vault ref) |
-| Foundry endpoint + deployment names | Document when created; wire into apps after Dev is live |
+- [Azure AI Foundry](https://ai.azure.com/) · [Speech REST](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text) · [Document Intelligence](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/)
 
 Do not put real keys in this repo.

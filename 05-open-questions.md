@@ -1,21 +1,18 @@
-# Open Questions — Call Checklist
+# 05 — Open Questions (superseded)
 
-Confirm on the call:
+> **Superseded by [13 — Decisions &amp; Next Steps](13-decisions-and-next-steps.md).**
+> This pre-meeting checklist (two-company, `eastus`, PE-optional) was resolved and
+> replaced in the 2026-07-27 session. See `13` for the current decisions, the
+> remaining open questions, and the plan of attack.
 
-1. **Syncify subscription ID** for the existing hosting account — and which resource group AI should live in (new `rg-syncify-ai-dev` vs existing RG).
-2. **Accurise subscription** — does Insight already have an Azure subscription, or do we create / use a separate Accurise AI subscription?
-3. **Same region for both?** Recommendation is `eastus` for Speech and Foundry. Any quota or compliance constraint?
-4. **Dev vs Prod timing** — create Dev only this week, or Dev + Prod Speech together?
-5. **Private Endpoints for Prod** — required at go-live, or public + RBAC/Key Vault acceptable until a hardening phase?
-6. **Identity model** — Managed Identity where hosts support it, or Key Vault secrets for Day 1?
-7. **Foundry model SKUs / quota** — which chat and embeddings deployments, and what TPM to request for Dev?
-8. **Spend ownership** — who owns Syncify-company vs Accurise-company AI billing?
+Quick pointers to where the old questions now live:
 
-## Suggested call order
-
-1. Subscriptions and RGs (1–2)
-2. Agree naming from [02-azure-resources-checklist.md](02-azure-resources-checklist.md)
-3. Speech Dev create path (both companies)
-4. Foundry Dev + deployments (7)
-5. Keys / MI (6) and network (5)
-6. Spend ownership (8)
+| Old question | Now answered in |
+| --- | --- |
+| Subscription IDs + RG placement | [01](01-architecture-overview.md) — three subscriptions (`syncify`/`connect`/`insight`), RG per env |
+| Region | [01](01-architecture-overview.md) / [08](08-models-and-capacity.md) — **East US 2** |
+| Dev vs Prod timing | [13 §D](13-decisions-and-next-steps.md) — dev first, then qa/uat/prd |
+| Private Endpoints | [09](09-network-topology.md) — PE-only, no public IPs |
+| Identity model | [03](03-identity-and-keys.md) / [10](10-security-and-governance.md) — managed identity + Key Vault, PIM/JIT |
+| Foundry SKUs / TPM | [08](08-models-and-capacity.md) |
+| Spend ownership | [11](11-naming-and-tagging.md) — `cost center` tag per solution |

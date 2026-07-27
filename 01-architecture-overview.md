@@ -1,76 +1,79 @@
-# Architecture Overview — Azure AI Speech & Foundry
+# 01 — Architecture Overview
 
-**For:** Andrew Bilukha  
-**From:** Charley Forey  
-**Scope:** Syncify, Connect, Insight
+Subscriptions, environments, and cost — the top-level shape everything else fits
+into. Supersedes the pre-meeting version (which folded Connect into Syncify).
 
-## Objective
+## Subscriptions — one per line of business
 
-We are adding Azure AI Speech (speech-to-text) and Azure AI Foundry (foundation models for agentic workflows, reasoning, and tool integrations) across our products. Connect and Insight already call Speech via env vars; Foundry is the Azure path for LLM, embeddings, and agent work.
+| Subscription | Products | Notes |
+| --- | --- | --- |
+| `syncify` | Syncify | Live production — **do not destabilize**. Connect reaches it via the API layer only. |
+| `insight` | Insight | Accurise internal. |
+| **`connect`** | **Connect** | **New, peeled out.** What this team builds. Scope of this repo. |
 
-## Where it lives (subscription recommendation)
+The accidental sandbox "subscription one" is being deleted (Andrew). No shared
+keys or endpoints across subscription boundaries.
 
-Two businesses → two Azure billing boundaries.
+### Separate resources per solution (nothing shared)
 
-| Company | Products | Azure home | Provision |
-|---------|----------|------------|-----------|
-| **Syncify** | Syncify, Connect | Existing Syncify hosting account | Speech + Foundry (shared in that account) |
-| **Accurise** | Insight | Separate Accurise account / subscription | Speech + Foundry (separate) |
+Each solution gets its **own** full stack — own network, compute, secrets, and AI.
+Same pattern, different prefix; resources are never shared across solutions.
 
-- Same company: one Speech + one Foundry resource **per environment** (Dev, Prod).
-- Different company: **no shared keys or endpoints**.
-- Preferred region: **eastus** (already assumed in Connect and Insight).
-- Confirm exact subscription IDs and resource group placement on the call — see [05-open-questions.md](05-open-questions.md).
+| Resource | Syncify | Connect | Insight |
+| --- | --- | --- | --- |
+| VNet / subnets | `syn-vnet-e2-*` | `con-vnet-e2-*` | `ins-vnet-e2-*` |
+| VM | `syn-app-vm-e2-*` | `con-app-vm-e2-*` | `ins-app-vm-e2-*` |
+| Key Vault | `syn-kv-e2-*` | `con-kv-e2-*` | `ins-kv-e2-*` |
+| Foundry (prd + shared np) | `syn-aif-e2-*` | `con-aif-e2-*` | `ins-aif-e2-*` |
+| Speech | `syn-spch-e2-*` | `con-spch-e2-*` | `ins-spch-e2-*` |
+| Storage | `synstg*` | `constg*` | `insstg*` |
+
+Full naming rules in [11](11-naming-and-tagging.md); per-resource inventory in [02](02-azure-resources-checklist.md).
+
+## Environments — four per business
+
+`dev` → `qa` → `uat` → `prd`, with **one resource group per environment** and hard
+separation. Lower environments are cheaper and where the team iterates; UAT is a
+close mirror of prod (the release dress rehearsal); prod is scaled up and has no
+liberties. Keeping them mirrors avoids "works in QA, breaks in UAT" drift —
+which is exactly why we drive them from Terraform ([12](12-cicd-and-iac.md)).
 
 ```mermaid
 flowchart TB
-  subgraph syncifyCo [Syncify_Azure]
-    SF_Speech[Speech]
-    SF_Foundry[Foundry]
-    ConnectApp[Connect]
-    SyncifyApp[Syncify]
-    ConnectApp --> SF_Speech
-    ConnectApp --> SF_Foundry
-    SyncifyApp --> SF_Foundry
-  end
-  subgraph accuriseCo [Accurise_Azure]
-    AC_Speech[Speech]
-    AC_Foundry[Foundry]
-    InsightApp[Insight]
-    InsightApp --> AC_Speech
-    InsightApp --> AC_Foundry
-  end
+    subgraph CON["connect subscription"]
+        direction LR
+        D["dev RG"]
+        Q["qa RG"]
+        U["uat RG"]
+        P["prd RG"]
+    end
+    HUB["Hub RG — egress · DNS · Bastion"]
+    HUB --- D
+    HUB --- Q
+    HUB --- U
+    HUB --- P
 ```
 
-## What we are building
+**AI Foundry does not follow one-per-environment.** Per [decision A-4](13-decisions-and-next-steps.md):
+one **prod** Foundry + one **shared non-prod** Foundry, with dev/qa/uat as
+separate *projects* inside the non-prod instance. Cheaper and simpler to manage;
+cost is still attributed per project via tags.
 
-| Product | Company | Now | Next |
-|---------|---------|-----|------|
-| **Connect** | Syncify | Speech transcription of project / meeting audio | Foundry for summaries, agents, tool workflows |
-| **Insight** | Accurise | Speech transcription + diarization for internal recordings | Foundry for digests, reasoning, automations |
-| **Syncify** | Syncify | — (no Speech Day 1) | Foundry for agentic schedule / staff workflows |
+## Cost model
 
-Billing is on Azure resources, not per-app API licenses. Connect client orgs share the Connect backend — they do not each get Cognitive keys.
+- **Subscription-level** drill-down in Azure Cost Management (one per business).
+- **`cost center` tag** (lowercase, with the space) on every resource *and* every
+  Foundry project: `syncify` | `insight` | `connect`. This is what attributes the
+  shared non-prod Foundry back to each business. Full tag set in
+  [11](11-naming-and-tagging.md).
 
-## Network
+## Region
 
-- **Dev:** Public endpoints + Key Vault (or Managed Identity) are acceptable.
-- **Prod:** Prefer Private Endpoints where supported — size and path on the call.
-- Apps reach Speech/Foundry from existing app backends (VMs / App hosts already on Azure). No cross-company traffic for AI keys.
+**East US 2** for everything — East US is currently capacity-constrained
+(confirmed with Microsoft). Co-locating VM, AI, storage, and data in one region
+keeps private-endpoint networking simple and avoids cross-region egress.
 
-## Priority
-
-1. **Now** — Speech Dev for Connect (Syncify Azure) and Insight (Accurise Azure)
-2. **Next** — Foundry Dev + chat/embeddings model deployments in each company
-3. **Later** — Prod resources, Private Endpoints, Syncify Foundry consumers
-
-## Success
-
-- Resources exist in the correct company subscription with clear naming and tags
-- Dev Speech keys (or MI) delivered securely — Connect and Insight can smoke-test transcription
-- Foundry endpoints + deployment names documented per company
-- Prod / Private Endpoint decision recorded
-
-## What we need from you
-
-See [05-open-questions.md](05-open-questions.md). Detail for create-steps: [02-azure-resources-checklist.md](02-azure-resources-checklist.md). Keys: [03-identity-and-keys.md](03-identity-and-keys.md). App env map: [04-product-consumers.md](04-product-consumers.md).
+See [09 — Network topology](09-network-topology.md) for how the subscriptions and
+environments map onto VNets, subnets, and the hub, and
+[13 — Decisions &amp; next steps](13-decisions-and-next-steps.md) for what's decided
+vs still open.

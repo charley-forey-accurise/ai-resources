@@ -1,0 +1,127 @@
+<mxfile host="app.diagrams.net" agent="Accurise Connect" version="24.0.0">
+  <diagram id="connect-net" name="Connect Network Topology (E2)">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="Connect — Network Topology · East US 2 · hub &amp; spoke · no public IPs · private endpoints only" style="text;html=1;fontSize=16;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="900" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="internet" value="Internet users&#10;(ingress deferred)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="admin" value="Admin&#10;(Bastion / VPN)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="180" width="150" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="hub" value="Hub VNet · con-hub-vnet-e2 · 10.10.0.0/22" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="240" y="70" width="380" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="fw" value="Azure Firewall / NAT&#10;egress · FQDN filter" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="270" y="120" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dns" value="Private DNS zones&#10;privatelink.*" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="440" y="120" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="bastion" value="Bastion / VPN — admin access" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="270" y="180" width="320" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dev" value="VNet · vnet-connect-e2-dev · 10.20.0.0/16   (qa/uat/prd mirror at .21/.22/.23)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="240" y="290" width="560" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="snetapp" value="snet-app · 10.20.2.0/24" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#e6f2ff;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="270" y="340" width="240" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="vm" value="con-app-vm-e2-dev-01&#10;Ubuntu · B4as_v2 · no public IP&#10;Docker: Caddy · Go API · React&#10;Postgres+pgvector · pyannote · MCP&#10;system-assigned managed identity" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="290" y="378" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="snetpe" value="snet-pe · 10.20.4.0/24 · private endpoints" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#e6f2ff;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="540" y="340" width="230" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="peaif" value="PE → AI Foundry" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="560" y="378" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pedi" value="PE → Document Intelligence" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="560" y="418" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pespch" value="PE → Speech" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="560" y="458" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pesrch" value="PE → AI Search" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="560" y="498" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="peblob" value="PE → Blob Storage" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="560" y="538" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pekv" value="PE → Key Vault" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="560" y="578" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="snetdata" value="snet-data · 10.20.3.0/24 · Postgres 16 + pgvector (delegated)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="270" y="520" width="240" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="azure" value="Azure AI &amp; PaaS (private-endpoint targets)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="860" y="70" width="420" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="aifnp" value="AI Foundry (non-prod)&#10;con-aif-e2-np&#10;projects: dev/qa/uat" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="890" y="120" width="180" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="aifprd" value="AI Foundry (prod)&#10;con-aif-e2-prd" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="120" width="170" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="spch" value="Speech (STT + diarize)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="890" y="195" width="180" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="di" value="Document Intelligence (OCR)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="195" width="170" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="srch" value="AI Search (semantic ranker)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="890" y="260" width="180" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="blob" value="Blob Storage (project-files)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="260" width="170" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="kv" value="Key Vault (all secrets)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="890" y="325" width="180" height="45" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ext" value="External SaaS (egress via hub, allow-listed)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="860" y="580" width="420" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="graph" value="Microsoft Graph / OneDrive" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="890" y="625" width="180" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="syncify" value="Syncify API (managed identity)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="625" width="170" height="45" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e-int" style="endArrow=block;html=1;dashed=1;strokeColor=#b85450;" edge="1" parent="1" source="internet" target="vm">
+          <mxGeometry relative="1" as="geometry" />
+          <mxCell id="e-int-l" value="443 (deferred)" style="text;html=1;" vertex="1" connectable="0" parent="e-int"><mxGeometry x="-0.2" relative="1" as="geometry" /></mxCell>
+        </mxCell>
+        <mxCell id="e-adm" value="22/TCP SSH" style="endArrow=block;html=1;strokeColor=#666666;" edge="1" parent="1" source="admin" target="vm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-peer1" value="peering" style="endArrow=block;startArrow=block;html=1;" edge="1" parent="1" source="hub" target="dev">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-vmpe" value="443/TCP → (all PaaS, one-way)" style="endArrow=block;html=1;strokeColor=#6c8ebf;" edge="1" parent="1" source="vm" target="snetpe">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-aif" style="endArrow=block;html=1;strokeColor=#82b366;" edge="1" parent="1" source="peaif" target="aifnp"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-di" style="endArrow=block;html=1;strokeColor=#82b366;" edge="1" parent="1" source="pedi" target="di"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-spch" style="endArrow=block;html=1;strokeColor=#82b366;" edge="1" parent="1" source="pespch" target="spch"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-srch" style="endArrow=block;html=1;strokeColor=#82b366;" edge="1" parent="1" source="pesrch" target="srch"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-blob" style="endArrow=block;html=1;strokeColor=#82b366;" edge="1" parent="1" source="peblob" target="blob"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-kv" style="endArrow=block;html=1;strokeColor=#82b366;" edge="1" parent="1" source="pekv" target="kv"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-vmfw" value="443 egress" style="endArrow=block;html=1;strokeColor=#d79b00;" edge="1" parent="1" source="vm" target="fw"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-graph" value="443" style="endArrow=block;html=1;strokeColor=#d79b00;" edge="1" parent="1" source="fw" target="graph"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e-sync" value="443 API only" style="endArrow=block;html=1;strokeColor=#d79b00;" edge="1" parent="1" source="fw" target="syncify"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

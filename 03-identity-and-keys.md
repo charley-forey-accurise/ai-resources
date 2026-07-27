@@ -1,47 +1,61 @@
-# Identity and Keys
+# 03 — Identity &amp; Secrets
+
+Governing principle (from the meeting): **passwordless everywhere, Key Vault for
+everything, no secrets in env/system variables.** Full governance context in
+[10](10-security-and-governance.md); this doc is the concrete identity + secret map.
 
 ## Rules
 
-1. **No cross-company keys.** Syncify Azure secrets never go into Insight. Accurise Azure secrets never go into Connect or Syncify.
-2. **Shared per company/env, not per product and not per Connect org.** One Speech + one Foundry resource serve all apps in that company/env.
-3. Prefer **Managed Identity** + RBAC on the Cognitive / Foundry resource where the host supports it.
-4. Fallback: store keys in **Key Vault**; inject via app settings / Key Vault references.
-5. **Never** put keys in chat, tickets, or this folder.
+1. **Managed identity + RBAC first.** The VM's system-assigned identity
+   authenticates to Azure services with Entra tokens — no keys.
+2. **Key Vault for all secrets.** Anything that *must* be a secret (external
+   third-party keys, JWT signing) lives in `con-kv-e2-*` and is read at runtime.
+   **Zero** secrets in env vars or system variables.
+3. **No cross-subscription secrets.** `connect` secrets never enter `syncify` or
+   `insight`, and vice versa.
+4. **PIM / JIT for humans.** No standing owner/contributor — activate per day with
+   justification (Entra P2 + PIM).
+5. **Never** put keys in chat, tickets, or this repo.
 
-## Secret map
+## Managed-identity RBAC (VM system-assigned identity)
 
-### Syncify company (`kv-syncify-ai-{env}`)
+| Target | Role |
+| --- | --- |
+| AI Foundry (`con-aif-e2-*`) | Cognitive Services User |
+| Speech (`con-spch-e2-*`) | Cognitive Services User |
+| Document Intelligence (`con-di-e2-*`) | Cognitive Services User |
+| AI Search (`con-srch-e2-*`) | Search Index Data Contributor |
+| Storage (`constg*`) | Storage Blob Data Contributor |
+| Key Vault (`con-kv-e2-*`) | Key Vault Secrets User |
 
-| Secret name (suggested) | Value source | Consumer |
-|-------------------------|--------------|----------|
-| `azure-speech-key` | `spch-syncify-eus-{env}` | Connect |
-| `azure-speech-region` | `eastus` | Connect |
-| `azure-foundry-key` | `oai-syncify-eus-{env}` | Connect; Syncify later |
-| `azure-foundry-endpoint` | Foundry / OpenAI endpoint URL | Connect; Syncify later |
+## Connect → Syncify
 
-### Accurise company (`kv-accurise-ai-{env}`)
+Authenticate with a **managed identity / Entra workload-identity federation**, not
+a shared API key. API layer only, least privilege, never direct SQL. Auth/authz
+flow (org → user → resource → document-classification) to be worked out with
+Colin — [open question C-2](13-decisions-and-next-steps.md).
 
-| Secret name (suggested) | Value source | Consumer |
-|-------------------------|--------------|----------|
-| `azure-speech-key` | `spch-accurise-eus-{env}` | Insight |
-| `azure-speech-region` | `eastus` | Insight |
-| `azure-speech-locale` | `en-US` | Insight |
-| `azure-foundry-key` | `oai-accurise-eus-{env}` | Insight |
-| `azure-foundry-endpoint` | Foundry / OpenAI endpoint URL | Insight |
+## Secret map — `con-kv-e2-{env}`
 
-App env names (what code reads today): see [04-product-consumers.md](04-product-consumers.md).
+Only secrets that cannot be replaced by managed identity belong here.
 
-## RBAC (minimum)
+| Secret | Source | Consumer |
+| --- | --- | --- |
+| `graph-client-secret` | Entra app `da3866a0…` | OneDrive vectorization (until app-only MI) |
+| `syncify-*` | Syncify service credentials | Connect→Syncify (until MI federation live) |
+| `jwt-signing-key` | generated | Connect auth |
+| `sendgrid-key` | SendGrid | Email |
+| `azure-*-key` | Foundry/Speech/DI *(fallback only)* | Used only if MI unavailable |
 
-| Who / what | Role |
-|------------|------|
-| Andrew (provisioning) | Contributor on AI resource groups |
-| App host identity (Connect / Syncify) | Key Vault Secrets User on Syncify AI vault; Cognitive Services User on Syncify Speech/Foundry if using MI |
-| App host identity (Insight) | Key Vault Secrets User on Accurise AI vault; Cognitive Services User on Accurise Speech/Foundry if using MI |
-| Developers needing local Dev | Temporary Key Vault access or Dev-only secrets via secure channel — not Prod keys |
+Azure AI keys are a **fallback**, not the primary path — managed identity is
+primary (rule 1). If a key is used, it lives in Key Vault, referenced, never
+inlined.
 
-## Rotation
+## Immediate actions
 
-- Speech and Foundry each expose two keys. Rotate by promoting Key2 → apps, then regenerating Key1 (or reverse).
-- Rotate on incident or on an agreed cadence; update Key Vault first, then recycle app hosts.
-- After rotation, confirm Connect/Insight transcription smoke-test still passes.
+- **Refactor** the current `.env` / system-variable config to Key Vault
+  references read via managed identity.
+- **Rotate + delete** the leaked test keys in `.env.bak.consolidate-test`
+  (live-looking Anthropic / Speech / Voyage values).
+- Local dev: developers use their own Entra identity (via PIM) against dev
+  resources — never prod keys, never shared secrets.

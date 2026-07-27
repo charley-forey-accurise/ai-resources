@@ -1,105 +1,78 @@
-# Azure AI Resources — Accurise / Syncify
+# Azure AI &amp; Platform Architecture — Accurise / Syncify / Connect
 
-**Audience:** Andrew (Azure provisioning)  
-**Owner:** Charley Forey  
-**Products:** Syncify, Connect, Insight
+**Audience:** Andrew (infrastructure) + the Connect build team (Charley, Dylan, Jay)
+**Owner:** Charley Forey
+**Status:** Definitive draft following the **2026-07-27** working session — to be
+pressure-tested with AI and with Andrew's enterprise review, then built.
 
-## Start here
+> Start with **[13 — Decisions &amp; Next Steps](13-decisions-and-next-steps.md)**:
+> it captures what we agreed in the meeting, what's still open, and the plan of
+> attack. Everything else is downstream of it.
 
-1. Skim **Why this matters** and **What the keys unlock** below.
-2. Read [01-architecture-overview.md](01-architecture-overview.md) for subscription layout and diagram.
-3. On the call: [02-azure-resources-checklist.md](02-azure-resources-checklist.md) and [05-open-questions.md](05-open-questions.md).
-4. For Connect specifically — the AI use cases, flow diagrams, model map and capacity asks: [06](06-ai-use-cases.md)–[08](08-models-and-capacity.md).
+---
 
-**Dual-company split:** Syncify Azure → Syncify + Connect. Accurise Azure → Insight. No shared keys across companies.
+## The architecture in one screen
+
+- **Three lines of business, three subscriptions:** `syncify`, `insight`,
+  **`connect`** (peeled into its own subscription — what this team builds).
+- **Four environments each:** `dev` → `qa` → `uat` → `prd`, resource-group per
+  environment, hard-separated. Lower envs cheaper; prod scaled; all mirrors to
+  avoid drift.
+- **Region: East US 2** (East US is capacity-constrained).
+- **Hub-and-spoke network, no public IPs, private endpoints only.** NSG
+  default-deny with an explicit flow matrix. → [09](09-network-topology.md)
+- **One VM per env** (Ubuntu, split OS/data disks, Docker Compose behind Caddy) →
+  Go API + React UI + Postgres/pgvector + pyannote + MCP. Container-native so it
+  can move to ACA/AKS later. → [02](02-azure-resources-checklist.md)
+- **AI Foundry: 1 prod + 1 shared non-prod** (dev/qa/uat as projects), plus
+  Speech, Document Intelligence, and (proposed) AI Search for reranking. →
+  [08](08-models-and-capacity.md)
+- **SOC 2 from day one:** PIM/JIT access, **Key Vault for all secrets (no env
+  vars)**, managed identities everywhere, separate audit log, synthetic data in
+  lower envs, data dehydrate/rehydrate. → [10](10-security-and-governance.md)
+- **Connect ↔ Syncify via the API layer only**, managed identity, never direct
+  SQL — Syncify is live, don't destabilize it.
+- **Terraform + GitHub Actions** as the target IaC / delivery path. → [12](12-cicd-and-iac.md)
+
+## Phased build
+
+1. **Design** — finish logical → network diagram (this repo, [`diagrams/`](diagrams/)), verify against current Azure via MCP, torture with AI.
+2. **`dev` first** — manual first VNet (learning), then Terraform the rest.
+3. **Secrets → Key Vault** before more code ships; rotate leaked test keys.
+4. **qa → uat → prd** as mirrors; UAT is the release dress rehearsal.
+
+---
+
+## Documents
+
+| Doc | Purpose |
+|-----|---------|
+| [13 — Decisions &amp; next steps](13-decisions-and-next-steps.md) | **Read first.** Meeting decisions, open questions, plan of attack |
+| [01 — Architecture overview](01-architecture-overview.md) | Subscriptions, environments, cost model |
+| [02 — Azure resources checklist](02-azure-resources-checklist.md) | Definitive resource inventory + SKUs + naming |
+| [03 — Identity &amp; secrets](03-identity-and-keys.md) | Managed identity, Key Vault, PIM/JIT |
+| [04 — Product consumers](04-product-consumers.md) | Apps → config (Key Vault references) |
+| [05 — Open questions](05-open-questions.md) | Legacy checklist (superseded by 13) |
+| [06 — AI use cases](06-ai-use-cases.md) | The 7 AI capabilities, each with a flow diagram |
+| [07 — Architecture diagrams](07-architecture-diagrams.md) | Logical · data-flow · network (Mermaid) |
+| [08 — Models &amp; capacity](08-models-and-capacity.md) | Model map · TPM · Foundry projects · reranker/BAA |
+| [09 — Network topology](09-network-topology.md) | Hub-spoke, address plan, subnets, flow matrix |
+| [10 — Security &amp; governance](10-security-and-governance.md) | SOC 2, PIM, Key Vault, authz, BAA, logging, data lifecycle |
+| [11 — Naming &amp; tagging](11-naming-and-tagging.md) | Naming standard + `cost center` tags |
+| [12 — CI/CD &amp; IaC](12-cicd-and-iac.md) | Terraform + GitHub Actions direction |
+| [14 — Authorization &amp; tenancy](14-authorization-and-tenancy.md) | Tenant isolation model, RBAC, data classification, RAG authz, Connect→Syncify claim flow |
+| [`diagrams/`](diagrams/) | **Canonical network diagrams** (PNG): VNet overview · subnet flow &amp; ports · VM runtime — embedded &amp; explained in [09](09-network-topology.md); plus editable `network-topology.drawio` |
+| [`terraform/`](terraform/) | Infrastructure-as-code **skeleton** — naming/tags/network/compute/identity, per-env tfvars |
 
 ---
 
 ## Why this matters
 
-Construction and consulting delivery run on schedules, meetings, and project documents. Today that knowledge is scattered across recordings, Syncify schedules, RFIs/specs, and staff notes. Azure AI Speech and Azure AI Foundry let our platforms **turn that material into searchable, actionable intelligence** — inside the products teams already use — instead of one-off tools outside the workflow.
-
-| Outcome | Value |
-|---------|--------|
-| Meetings become structured project knowledge | Less lost context; faster handoffs between field, PMs, and consultants |
-| Project data becomes retrievable (vector search) | Ask the system, not dig through folders and Gantt rows |
-| Agents that can read schedules and take gated actions | Chat / copilots grounded in live project truth via MCP tools |
-| Agentic automations (WBS, schedule drafts, digests) | Hours of manual schedule setup and narrative work compressed |
-
-Speech handles **audio → text**. Foundry handles **reasoning, embeddings, chat, and tool-using agents**. Both are required for the stack below.
-
----
-
-## What we are building
-
-### 1. Meeting & project audio transcription (Speech)
-
-**Products:** Connect (client / project recordings), Insight (internal Accurise recordings)
-
-**What Speech keys do:** Authenticate backend calls to Azure AI Speech for speech-to-text (and diarization where enabled). Audio lands in our storage; **app backends** call Speech — keys stay server-side.
-
-**Value:** Searchable transcripts, speaker-aware notes, and a clean text feed into summarization and knowledge pipelines. Without Speech, recordings stay opaque files.
-
-### 2. Vectorize project data & knowledge retrieval (Foundry embeddings)
-
-**Products:** Connect first (schedules, specs, transcripts, project docs mirrored for client dashboards); Insight for internal ops knowledge later as Foundry lands
-
-**What Foundry keys do:** Call embedding models to vectorize chunks of project content, and chat/reasoning models to answer over that context.
-
-**Value:** Semantic search across schedules and documents (“what slipped last month?”, “where is the waterproofing spec?”) instead of keyword-only lookup. Foundation for copilots that cite real project material.
-
-### 3. Agentic insights & schedule intelligence (Foundry)
-
-**Products:** Connect (schedule health, change forensics, risk narration over Syncify-mirrored data); Syncify later for native schedule intelligence
-
-**What Foundry keys do:** Power LLM analysis over structured schedule/change data — narratives, risk flags, executive-ready summaries.
-
-**Value:** PMs and clients get **explained** schedule state, not just charts. Surfaces delays, logic issues, and change impact faster.
-
-### 4. AI chatbot with MCP tools for actions (Foundry + product MCP)
-
-**Products:** Connect chatbot grounded in schedule/project tools; Syncify and Insight staff MCP already expose operational APIs — Foundry agents will call those tools under existing auth/permission gates
-
-**What Foundry keys do:** Run the agent loop (plan → tool call → answer). MCP servers remain the **action boundary** (HTTP + roles); Foundry does not bypass product APIs or touch databases directly.
-
-**Value:** Natural-language questions that resolve against live project data, with **controlled actions** (create/update only where permissions and confirmation rules allow) — not a free-form bot with god-mode access.
-
-### 5. Agentic automations — WBS / schedule creation & ops digests (Foundry)
-
-**Products:** Syncify (WBS/schedule drafting and enrichment under schedule-of-record rules); Insight (weekly digests, action extraction from meetings); Connect (client-facing narratives from the same automations where appropriate)
-
-**What Foundry keys do:** Generate structured proposals (WBS outlines, task breakdowns, summaries, action lists) that humans review before commit to the system of record.
-
-**Value:** Faster project setup and recurring status work; Syncify stays schedule authority — AI proposes, product rules and users confirm.
-
----
-
-## What each Azure service unlocks
-
-| Service | Env / keys | Used for | Not used for |
-|---------|------------|----------|--------------|
-| **Azure AI Speech** | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` (+ `AZURE_SPEECH_LOCALE` on Insight) | Transcription (and diarization) of meeting / project audio | LLM chat, embeddings, or agent tool loops |
-| **Azure AI Foundry** | `AZURE_FOUNDRY_KEY`, endpoint, model deployment names | Chat/reasoning models, embeddings for vectorization, agentic workflows and automations | Raw speech-to-text (that stays on Speech) |
-
-**Provisioning priority**
-
-1. **Now** — Speech Dev (Connect + Insight code already expects keys)
-2. **Next** — Foundry Dev + chat + embeddings deployments (unlocks vectorization, chat, agents, automations)
-3. **Later** — Prod, Private Endpoints; Syncify as primary Foundry consumer for schedule/WBS automations
-
-Detail on subscription layout: [01-architecture-overview.md](01-architecture-overview.md). Secret map: [03-identity-and-keys.md](03-identity-and-keys.md). Per-product env table: [04-product-consumers.md](04-product-consumers.md).
-
----
-
-## Docs
-
-| Doc | Purpose |
-|-----|---------|
-| [01-architecture-overview.md](01-architecture-overview.md) | What / where / how — subscription + diagram |
-| [02-azure-resources-checklist.md](02-azure-resources-checklist.md) | Exact resources to create |
-| [03-identity-and-keys.md](03-identity-and-keys.md) | Secret map and identity |
-| [04-product-consumers.md](04-product-consumers.md) | Apps → env vars |
-| [05-open-questions.md](05-open-questions.md) | Call checklist |
-| [06-ai-use-cases.md](06-ai-use-cases.md) | Connect — the 7 AI use cases, each with a flow diagram, models, and status |
-| [07-architecture-diagrams.md](07-architecture-diagrams.md) | Connect — logical architecture · ingestion & RAG data flow · network topology (Mermaid) |
-| [08-models-and-capacity.md](08-models-and-capacity.md) | Connect — model migration map · token throughput (TPM) · region · identity · Graph · decisions |
+Construction and consulting delivery run on schedules, meetings, and project
+documents scattered across recordings, Syncify schedules, RFIs/specs, drawings,
+and staff notes. Azure AI Speech and Azure AI Foundry turn that material into
+**searchable, actionable intelligence inside the products teams already use**.
+Speech handles audio → text; Foundry handles reasoning, embeddings, chat, OCR
+(Document Intelligence), and tool-using agents. Doing it SOC 2-compliant and
+network-isolated from the start is what lets us scale it to real customers
+without rebuilding.

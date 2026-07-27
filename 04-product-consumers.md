@@ -1,19 +1,30 @@
-# Product Consumers
+# 04 — Product Consumers
 
-| Product | Company | Azure AI now | Azure AI next | Env vars (code today) | Notes |
-|---------|---------|--------------|---------------|----------------------|--------|
-| **Connect** | Syncify | Speech transcription | Foundry for summaries, embeddings, agents | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | Unset Speech key → mock transcripts in Dev. |
-| **Insight** | Accurise | Speech transcription + diarization | Foundry for digests / automations | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `AZURE_SPEECH_LOCALE` | Locale default `en-US`. |
-| **Syncify** | Syncify | None | Foundry for agentic / staff workflows | — | No Speech Day 1. Same Syncify-company Foundry as Connect when ready. |
+Three solutions, **three fully separate resource stacks** — nothing shared across
+`syncify` / `connect` / `insight` (see the separation matrix in [01](01-architecture-overview.md)).
 
-## Foundry env (to wire after provision)
+| Solution | Subscription | Azure AI now | Azure AI next | Prefix |
+| --- | --- | --- | --- | --- |
+| **Connect** | `connect` | Speech transcription | Foundry: chat, embeddings, agents, Document Intelligence | `con-` |
+| **Insight** | `insight` | Speech transcription + diarization | Foundry: digests / automations | `ins-` |
+| **Syncify** | `syncify` | — (no Speech day 1) | Foundry: agentic / staff workflows | `syn-` |
 
-Apps will need Foundry/OpenAI endpoint, key (or MI), and deployment names. Working names for handoff:
+Each solution gets its **own** Speech, Foundry (1 prod + 1 shared non-prod),
+Key Vault, storage, VNet, and VM — provisioned to the same pattern with the
+solution prefix. No cross-solution keys, endpoints, or networks.
 
-| Variable (proposed) | Purpose |
-|---------------------|---------|
-| `AZURE_FOUNDRY_KEY` | API key if not using Managed Identity |
-| `AZURE_FOUNDRY_ENDPOINT` | Resource endpoint URL |
-| Chat / embeddings deployment names | Set when models are deployed; document in checklist |
+## Configuration — Key Vault references, not env secrets
 
-Confirm exact variable names with engineering when Foundry Dev is live.
+Per [10](10-security-and-governance.md), **no secrets in env/system variables**.
+Apps read config at runtime via managed identity; the values below are resolved
+from the solution's Key Vault (or, preferably, replaced entirely by managed
+identity for Azure-native services).
+
+| Setting | Source | Notes |
+| --- | --- | --- |
+| `AZURE_SPEECH_*` | MI on the Speech resource (key = fallback in KV) | region `eastus2`, locale `en-US` (Insight) |
+| `AZURE_FOUNDRY_ENDPOINT` | resource endpoint | non-secret |
+| Foundry deployment names | config | `gpt-4o`, `gpt-4.1`, `gpt-4o-mini`, `text-embedding-3-large` — see [08](08-models-and-capacity.md) |
+| `AZURE_FOUNDRY_KEY` | KV fallback only | prefer MI (Cognitive Services User) |
+
+Confirm exact variable names with engineering as each solution's Foundry goes live.
